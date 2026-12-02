@@ -1,8 +1,8 @@
 # Smart Campus Parking - Exercise 5 Submission
 
 ## Team Details
-* **Student 1:** Dmitry Chybisov | 342744869
-* **Student 2:** Tomer Pine | 212609259
+* **Student 1:** Dmitry Chybisov 
+* **Student 2:** Tomer Pine 
 * **Course:** 61756 - Software Engineering Methods, Braude College of Engineering, Karmiel
 
 ## 3-Layer System Architecture
