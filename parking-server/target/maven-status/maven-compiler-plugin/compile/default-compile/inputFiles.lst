@@ -1,0 +1,4 @@
+/home/zero/Courses/Methods/exercises/ex5/parking-server/src/main/java/il/ac/braude/parking/server/DatabaseConfig.java
+/home/zero/Courses/Methods/exercises/ex5/parking-server/src/main/java/il/ac/braude/parking/server/JdbcParkingSpotRepository.java
+/home/zero/Courses/Methods/exercises/ex5/parking-server/src/main/java/il/ac/braude/parking/server/ParkingSpotRepository.java
+/home/zero/Courses/Methods/exercises/ex5/parking-server/src/main/java/il/ac/braude/parking/server/SmartCampusServer.java

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>il.ac.braude</groupId>
+    <artifactId>smart-campus-ex5-parent</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>Smart Campus Parking - Exercise 5 (Multi-Module)</name>
+
+    <modules>
+        <!-- Standalone reusable communication framework (also distributed separately for your mini-project) -->
+        <module>braude-ocsf-plus</module>
+        <!-- Shared domain DTOs & MessageType -->
+        <module>parking-common</module>
+        <!-- Server + MySQL Repository (ONLY this module depends on MySQL!) -->
+        <module>parking-server</module>
+        <!-- Client application (depends ONLY on braude-ocsf-plus + parking-common) -->
+        <module>parking-client</module>
+    </modules>
+</project>
