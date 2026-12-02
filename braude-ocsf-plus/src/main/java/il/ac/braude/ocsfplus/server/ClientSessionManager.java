@@ -21,17 +21,11 @@ public class ClientSessionManager {
 
     private static final String CLIENT_ID_KEY = "clientId";
 
-    // All collections are concurrent because they are touched from many client threads at the same time.
-    // AtomicInteger: getAndIncrement() is atomic, so two clients connecting simultaneously never get the same id.
     private final AtomicInteger idGenerator = new AtomicInteger(1);
-    // Two-way lookup: "CLIENT-3" -> connection, and connection -> "CLIENT-3".
     private final Map<String, ConnectionToClient> clientsById = new ConcurrentHashMap<>();
     private final Map<ConnectionToClient, String> idsByClient = new ConcurrentHashMap<>();
-    // Group name (in this app: a zone such as "ZONE_A") -> clients subscribed to it.
-    // Values are concurrent sets (ConcurrentHashMap.newKeySet()) so iteration while others join/leave is safe.
     private final Map<String, Set<ConnectionToClient>> groups = new ConcurrentHashMap<>();
 
-    /** Assigns a logical id ("CLIENT-n") to a new connection. Idempotent: same client -> same id. */
     public String registerClient(ConnectionToClient client) {
         String existing = idsByClient.get(client);
         if (existing != null) {
@@ -44,7 +38,6 @@ public class ClientSessionManager {
         return clientId;
     }
 
-    /** Subscribes a client to a group. computeIfAbsent atomically creates the group the first time. */
     public void joinGroup(String groupName, ConnectionToClient client) {
         if (groupName == null || client == null) {
             return;

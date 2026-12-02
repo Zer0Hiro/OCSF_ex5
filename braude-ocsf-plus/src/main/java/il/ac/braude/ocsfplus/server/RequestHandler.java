@@ -8,11 +8,5 @@ import ocsf.server.ConnectionToClient;
  */
 @FunctionalInterface
 public interface RequestHandler {
-    /**
-     * @param request the incoming envelope (action + correlationId + payload)
-     * @param client  the connection that sent it (e.g. to add it to a group)
-     * @return the response sent back to that client, or null to send nothing.
-     *         Thrown exceptions are turned into an ERROR response by EnhancedServer.
-     */
     MessageEnvelope handle(MessageEnvelope request, ConnectionToClient client) throws Exception;
 }

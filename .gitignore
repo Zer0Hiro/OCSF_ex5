@@ -1,0 +1,8 @@
+# Maven build output (exercise rule: no target/ in the repo)
+target/
+
+# IntelliJ per-user files (shared run configurations in .idea/runConfigurations stay tracked)
+.idea/workspace.xml
+.idea/dataSources.local.xml
+.idea/shelf/
+*.iml

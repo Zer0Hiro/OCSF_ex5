@@ -23,11 +23,7 @@ import java.util.function.Consumer;
  */
 public class EnhancedClient extends AbstractClient {
 
-    // Requests sent but not yet answered: correlationId -> future that the caller is waiting on.
-    // When a response with the same correlationId arrives, that future is completed.
     private final Map<String, CompletableFuture<MessageEnvelope>> pendingRequests = new ConcurrentHashMap<>();
-    // Push action name (e.g. "SPOT_UPDATED") -> listeners to call when such a push arrives.
-    // CopyOnWriteArrayList: safe to iterate on the reader thread while another thread adds a listener.
     private final Map<String, List<Consumer<MessageEnvelope>>> pushListeners = new ConcurrentHashMap<>();
     private volatile Consumer<String> onDisconnectedCallback;
 
@@ -50,7 +46,6 @@ public class EnhancedClient extends AbstractClient {
         }
     }
 
-    /** Registers a callback for server-initiated messages (pushes) with the given action. */
     public void onPush(Enum<?> action, Consumer<MessageEnvelope> listener) {
         Objects.requireNonNull(action, "action must not be null");
         Objects.requireNonNull(listener, "listener must not be null");
@@ -61,14 +56,9 @@ public class EnhancedClient extends AbstractClient {
         this.onDisconnectedCallback = callback;
     }
 
-    /**
-     * Asynchronous request: sends and returns immediately with a future that completes when the matching
-     * response arrives on the reader thread. Never blocks the caller (important for a JavaFX UI thread).
-     */
     public CompletableFuture<MessageEnvelope> sendRequest(Enum<?> action, Serializable payload) {
-        MessageEnvelope request = MessageEnvelope.request(action, payload); // gets a fresh random correlationId
+        MessageEnvelope request = MessageEnvelope.request(action, payload);
         CompletableFuture<MessageEnvelope> future = new CompletableFuture<>();
-        // Register BEFORE sending, so a very fast response can never arrive before we are waiting for it.
         pendingRequests.put(request.getCorrelationId(), future);
 
         try {
@@ -80,7 +70,6 @@ public class EnhancedClient extends AbstractClient {
         return future;
     }
 
-    /** Blocking version: waits up to timeoutSeconds for the response (throws TimeoutException otherwise). */
     public MessageEnvelope sendRequestSync(Enum<?> action, Serializable payload, long timeoutSeconds) throws Exception {
         CompletableFuture<MessageEnvelope> future = sendRequest(action, payload);
         try {
@@ -91,7 +80,6 @@ public class EnhancedClient extends AbstractClient {
         }
     }
 
-    /** Runs on the reader thread. Routes each message: response -> its waiting future, push -> listeners. */
     @Override
     protected void handleMessageFromServer(Object msg) {
         if (!(msg instanceof MessageEnvelope envelope)) {
@@ -99,7 +87,6 @@ public class EnhancedClient extends AbstractClient {
             return;
         }
 
-        // Has a correlationId -> it is the answer to one of OUR requests.
         if (!envelope.isPush()) {
             CompletableFuture<MessageEnvelope> future = pendingRequests.remove(envelope.getCorrelationId());
             if (future != null) {
@@ -108,7 +95,6 @@ public class EnhancedClient extends AbstractClient {
             return;
         }
 
-        // No correlationId -> server-initiated push (e.g. another client reserved a spot in our zone).
         List<Consumer<MessageEnvelope>> listeners = pushListeners.get(envelope.getAction());
         if (listeners != null) {
             for (Consumer<MessageEnvelope> listener : listeners) {
@@ -133,7 +119,6 @@ public class EnhancedClient extends AbstractClient {
         }
     }
 
-    /** Completes every waiting future with an error, so no caller hangs forever after a disconnect. */
     protected void failAllPending(String reason) {
         IOException error = new IOException(reason);
         for (Map.Entry<String, CompletableFuture<MessageEnvelope>> entry : pendingRequests.entrySet()) {

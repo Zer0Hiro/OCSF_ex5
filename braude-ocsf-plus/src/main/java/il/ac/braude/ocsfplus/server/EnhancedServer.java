@@ -18,15 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public abstract class EnhancedServer extends AbstractServer {
 
-    // LAYER 2. Request flow for every message:
-    //   ConnectionToClient reader thread -> handleMessageFromClient() -> look up handler by envelope action
-    //   -> handler returns a response envelope -> sent back ONLY to the requesting client (unicast).
-    // Pushes to other clients (e.g. SPOT_UPDATED) are sent explicitly by handlers via getSessionManager().
-
-    // Command Dispatcher: action name (enum.name(), e.g. "RESERVE_SPOT") -> code that handles it.
-    // ConcurrentHashMap because handlers are read from many client threads at once.
     private final Map<String, RequestHandler> handlers = new ConcurrentHashMap<>();
-    // Tracks connected clients + their groups (zones) for unicast / multicast / broadcast.
     private final ClientSessionManager sessionManager = new ClientSessionManager();
 
     public EnhancedServer(int port) {
@@ -37,7 +29,6 @@ public abstract class EnhancedServer extends AbstractServer {
         return sessionManager;
     }
 
-    /** Binds an action to its handler. Usually called from the subclass constructor. */
     protected final void registerHandler(Enum<?> action, RequestHandler handler) {
         Objects.requireNonNull(action, "action must not be null");
         Objects.requireNonNull(handler, "handler must not be null");
@@ -52,8 +43,6 @@ public abstract class EnhancedServer extends AbstractServer {
     protected void onClientDisconnected(String clientId, ConnectionToClient client, String reason) {
     }
 
-    // The three overrides below are `final`: the framework owns session bookkeeping (register on connect,
-    // remove from all groups on disconnect/crash). Subclasses get the simpler onClient* hooks instead.
     @Override
     protected final void clientConnected(ConnectionToClient client) {
         String clientId = sessionManager.registerClient(client);
@@ -81,17 +70,14 @@ public abstract class EnhancedServer extends AbstractServer {
         onClientDisconnected(clientId, client, reason);
     }
 
-    /** Dispatcher. Runs on the sending client's own thread, so different clients are handled in parallel. */
     @Override
     protected final void handleMessageFromClient(Object msg, ConnectionToClient client) {
-        // 1. Protocol check: only MessageEnvelope objects are accepted.
         if (!(msg instanceof MessageEnvelope request)) {
             sessionManager.sendToClient(client,
                     MessageEnvelope.error(null, "Unsupported payload: expected MessageEnvelope"));
             return;
         }
 
-        // 2. Find the handler registered for this action.
         RequestHandler handler = handlers.get(request.getAction());
         if (handler == null) {
             sessionManager.sendToClient(client,
@@ -99,8 +85,6 @@ public abstract class EnhancedServer extends AbstractServer {
             return;
         }
 
-        // 3. Run it inside an exception boundary: a bug or DB error becomes an ERROR response to that client
-        //    instead of killing its connection thread.
         try {
             MessageEnvelope response = handler.handle(request, client);
             if (response != null) {

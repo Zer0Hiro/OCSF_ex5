@@ -12,9 +12,6 @@ import java.net.SocketException;
  * Core OCSF AbstractClient class (Java 25 ready).
  * GOLDEN RULE: Do NOT modify this class! Extend il.ac.braude.ocsfplus.client.EnhancedClient instead.
  */
-// LAYER 1 (raw OCSF) client. Holds one socket to the server plus ONE background "reader" thread
-// (run()) that blocks on readObject() and hands every incoming object to handleMessageFromServer().
-// Sending (sendToServer) happens on the caller's thread; receiving always happens on the reader thread.
 public abstract class AbstractClient implements Runnable {
 
     private Socket clientSocket;
@@ -30,14 +27,12 @@ public abstract class AbstractClient implements Runnable {
         this.port = port;
     }
 
-    /** Connects to host:port and starts the reader thread. */
     public final void openConnection() throws IOException {
         if (isConnected()) {
             return;
         }
         try {
-            clientSocket = new Socket(host, port); // TCP connect; waits in the server's backlog until accept()
-            // Output first + flush, then input: avoids the ObjectStream header deadlock (see ConnectionToClient).
+            clientSocket = new Socket(host, port);
             output = new ObjectOutputStream(clientSocket.getOutputStream());
             output.flush();
             input = new ObjectInputStream(clientSocket.getInputStream());
@@ -51,12 +46,10 @@ public abstract class AbstractClient implements Runnable {
 
         readyToStop = false;
         clientReader = new Thread(this, "OCSF-ClientReader-" + host + ":" + port);
-        // Daemon thread: does not keep the JVM alive on its own, so the app can exit even if still connected.
         clientReader.setDaemon(true);
         clientReader.start();
     }
 
-    /** Serializes msg to the server. The lock + reset() have the same purpose as in ConnectionToClient.sendToClient. */
     public final void sendToServer(Object msg) throws IOException {
         if (clientSocket == null || output == null || readyToStop) {
             throw new SocketException("Socket does not exist or is closed");
@@ -101,7 +94,6 @@ public abstract class AbstractClient implements Runnable {
         return clientSocket != null ? clientSocket.getInetAddress() : null;
     }
 
-    /** Reader loop (runs on clientReader). EOF = server closed the socket; other exceptions = connection lost. */
     @Override
     public final void run() {
         connectionEstablished();
@@ -135,7 +127,6 @@ public abstract class AbstractClient implements Runnable {
         }
     }
 
-    // ---- Hook methods (Template Method pattern), overridden by EnhancedClient.
     protected void connectionClosed() {
     }
 

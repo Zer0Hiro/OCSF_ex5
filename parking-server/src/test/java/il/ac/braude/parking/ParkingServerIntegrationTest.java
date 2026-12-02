@@ -263,4 +263,42 @@ class ParkingServerIntegrationTest {
     //   3. Verify via repository.findById("A-01") that status is still "RESERVED" by "S-1001".
     // Paste and run your AI-generated test method right here!
     // =========================================================================
+    @Test
+    @Order(5)
+    void test05_unauthorizedStudentCannotReleaseOthersSpot() throws Exception {
+        EnhancedClient owner = new EnhancedClient("localhost", TEST_PORT);
+        EnhancedClient intruder = new EnhancedClient("localhost", TEST_PORT);
+        try {
+            owner.connect();
+            intruder.connect();
+
+            // 1. S-1001 reserves A-01 legitimately.
+            MessageEnvelope reserveResp = owner.sendRequestSync(
+                    MessageType.RESERVE_SPOT,
+                    new ReserveSpotRequest("A-01", "S-1001", 1),
+                    5
+            );
+            assertEquals(ResponseStatus.OK, reserveResp.getStatus(),
+                    "S-1001 should reserve A-01. Actual error: " + reserveResp.getErrorMessage());
+
+            // 2. A different student tries to release S-1001's spot -> must be refused.
+            MessageEnvelope releaseResp = intruder.sendRequestSync(
+                    MessageType.RELEASE_SPOT,
+                    new ReleaseSpotRequest("A-01", "S-2002"),
+                    5
+            );
+            assertEquals(ResponseStatus.NOT_FOUND, releaseResp.getStatus(),
+                    "S-2002 must NOT be able to release a spot reserved by S-1001");
+
+            // 3. The database row is unchanged: still RESERVED by the real owner.
+            Optional<ParkingSpotDTO> spot = repository.findById("A-01");
+            assertTrue(spot.isPresent());
+            assertEquals("RESERVED", spot.get().status());
+            assertEquals("S-1001", spot.get().reservedBy());
+            assertEquals(2, spot.get().version(), "Failed release must not change the version");
+        } finally {
+            owner.disconnect();
+            intruder.disconnect();
+        }
+    }
 }

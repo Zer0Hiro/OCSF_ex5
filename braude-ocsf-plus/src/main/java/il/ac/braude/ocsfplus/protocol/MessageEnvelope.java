@@ -18,18 +18,10 @@ import java.util.UUID;
 public final class MessageEnvelope implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    // serialVersionUID: version tag checked during deserialization; client and server must agree on it.
-
-    // What the message is about, as the enum constant's name (e.g. "RESERVE_SPOT").
     private final String action;
-    // Random UUID set on a request and copied into its response so the client can match them.
-    // null means "push" (a message the server sent on its own, not an answer to a request).
     private final String correlationId;
-    // null on requests; OK / CONFLICT / NOT_FOUND / BAD_REQUEST / ERROR on responses and pushes.
     private final ResponseStatus status;
-    // The actual data (DTO, String, ArrayList...). Typed Serializable so non-serializable data fails at compile time.
     private final Serializable payload;
-    // Human-readable reason when status is not OK.
     private final String errorMessage;
 
     private MessageEnvelope(String action, String correlationId,
@@ -40,9 +32,6 @@ public final class MessageEnvelope implements Serializable {
         this.payload = payload;
         this.errorMessage = errorMessage;
     }
-
-    // ---- Static factory methods: the constructor is private so every envelope is built in a consistent way.
-    // Responses (ok/conflict/notFound/badRequest/error) copy action + correlationId from the request.
 
     public static MessageEnvelope request(Enum<?> action, Serializable payload) {
         Objects.requireNonNull(action, "action must not be null");
@@ -102,7 +91,6 @@ public final class MessageEnvelope implements Serializable {
         return status == ResponseStatus.OK;
     }
 
-    /** Type-checked cast of the payload; throws a clear error if the sender put a different type inside. */
     @SuppressWarnings("unchecked")
     public <T extends Serializable> T payloadAs(Class<T> expectedType) {
         if (payload == null) {

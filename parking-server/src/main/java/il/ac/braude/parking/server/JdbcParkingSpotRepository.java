@@ -78,26 +78,19 @@ public class JdbcParkingSpotRepository implements ParkingSpotRepository {
      */
     @Override
     public Optional<ParkingSpotDTO> reserveSpot(String spotId, String studentId, int expectedVersion) throws SQLException {
-        // --- VULNERABLE CHECK-THEN-ACT CODE (Replace in TODO 4) ---
-        Optional<ParkingSpotDTO> current = findById(spotId);
-        if (current.isEmpty() || !"AVAILABLE".equals(current.get().status())) {
-            return Optional.empty();
-        }
-
-        // Simulates realistic business logic / network latency to expose the Race Condition
-        try {
-            Thread.sleep(40);
-        } catch (InterruptedException ignored) {
-            Thread.currentThread().interrupt();
-        }
-
-        String unsafeSql = "UPDATE parking_spots SET status = 'RESERVED', reserved_by = ?, version = version + 1 "
-                + "WHERE spot_id = ?";
+        // TODO 4: Optimistic Locking. Check and change happen in ONE statement, so there is no gap between
+        // "read AVAILABLE" and "write RESERVED" for another thread to slip into.
+        // InnoDB locks the spot_id row during the UPDATE: when 10 threads race, the first one changes the row
+        // (version 1 -> 2); the other 9 then find version = 2 / status = RESERVED, match 0 rows and get CONFLICT.
+        String optimisticSql = "UPDATE parking_spots "
+                + "SET status = 'RESERVED', reserved_by = ?, version = version + 1 "
+                + "WHERE spot_id = ? AND status = 'AVAILABLE' AND version = ?";
         try (Connection conn = getConnection();
-             PreparedStatement ps = conn.prepareStatement(unsafeSql)) {
+             PreparedStatement ps = conn.prepareStatement(optimisticSql)) {
             ps.setString(1, studentId);
             ps.setString(2, spotId);
-            int updated = ps.executeUpdate();
+            ps.setInt(3, expectedVersion);
+            int updated = ps.executeUpdate(); // number of rows changed: 1 = we won, 0 = taken or stale version
             if (updated == 1) {
                 return findById(spotId);
             }
